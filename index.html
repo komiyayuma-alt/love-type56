@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>LoveType U — 大学生のための恋愛タイプ16ライト診断</title>
+  <meta name="description" content="大学生活だけに絞った“恋愛タイプ16”ライト診断。結果保存・共有対応。近日『タイプ別恋愛シミュレーター』搭載予定。学習用実装。">
+  <style>
+    :root{
+      --bg:#111827; --panel:#0f172a; --text:#f8fafc; --sub:#cbd5e1; --line:#243244;
+      --accent:#60a5fa; --accent2:#a78bfa;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial}
+    .wrap{max-width:720px;margin:0 auto;padding:20px}
+    header{display:flex;align-items:center;gap:10px}
+    .logo{width:36px;height:36px;border-radius:10px;background:linear-gradient(90deg,var(--accent),var(--accent2));display:grid;place-items:center;font-weight:800}
+    h1{font-size:1.3rem;margin:0}
+    .muted{color:var(--sub)}
+    main{display:grid;gap:12px}
+    .card{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+    .section{padding:16px}
+    .progress{height:8px;background:#0b1220;border:1px solid #0d2039;border-radius:99px;overflow:hidden}
+    .bar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width .25s}
+    .q h2{font-size:1.1rem;margin:8px 0 10px}
+    .opt{display:flex;flex-direction:column;gap:10px}
+    button.choice{appearance:none;border:1px solid var(--line);background:#0b1320;color:var(--text);padding:12px;border-radius:12px;text-align:left;cursor:pointer}
+    button.choice:focus{outline:2px solid #3b82f6;outline-offset:2px}
+    .grid{display:grid;gap:12px}
+    @media(min-width:640px){.grid{grid-template-columns:1fr 1fr}}
+    .btn{appearance:none;border:1px solid var(--line);background:#0b1320;color:var(--text);padding:10px 12px;border-radius:10px;cursor:pointer}
+    .btn.primary{border-color:transparent;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+    .list{margin:0;padding-left:18px}
+    .badge{display:inline-block;background:#0e1a2e;border:1px solid var(--line);border-radius:999px;padding:.2rem .55rem;font-size:.85rem;margin-right:.3rem}
+    footer{color:#94a3b8;font-size:.85rem;margin-top:10px}
+    .note{font-size:.72rem;color:var(--sub)}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="logo" aria-hidden="true">U</div>
+      <div>
+        <h1>LoveType U — 大学生のための恋愛タイプ16ライト診断</h1>
+        <p class="note">※学習目的の最小実装（<code>querySelectorAll()</code> / <code>forEach()</code> / <code>localStorage</code> 使用）。第三者サービスの正式版とは無関係。</p>
+      </div>
+    </header>
+
+    <main>
+      <section class="card section" aria-label="進捗">
+        <div class="progress" aria-hidden="true"><div id="bar" class="bar"></div></div>
+      </section>
+
+      <section id="quiz" class="card section q" aria-live="polite"></section>
+      <section id="result" class="card section" style="display:none"></section>
+
+      <!-- 近日公開：タイプ別恋愛シミュレーター（説明のみ） -->
+      <section class="card section" id="simu">
+        <h2>💌 近日公開：タイプ別恋愛シミュレーター</h2>
+        <p class="muted">
+          恋愛タイプ16の4軸登録後、相性タイプのキャラ（例：Lead×Earnestの先輩、Passionate×Cuddlyの同級生）が登場。
+          選択肢で<strong>好感度</strong>・<strong>信頼度</strong>が上下し、「理想的な相性」「真逆からの成長」「価値観衝突」の3ルートへ分岐。
+          各エンディング後に<strong>心理分析レポート</strong>を表示予定（大学の文脈：ゼミ・サークル・学園祭・就活準備）。
+        </p>
+        <ul class="list">
+          <li>最小実装：3話×3エンディング → 学内テストで改善</li>
+          <li>UIはテンプレ化し、<code>querySelectorAll()</code>と<code>forEach()</code>でイベント束ね</li>
+          <li>数値はローカルのみ保持（提出用に個人情報は保存しない）</li>
+        </ul>
+        <button class="btn" disabled title="Coming soon">準備中</button>
+      </section>
+
+      <div style="display:flex;gap:8px">
+        <button id="restart" class="btn" style="display:none">もう一度</button>
+        <button id="share" class="btn primary" style="display:none">結果をシェア</button>
+        <button id="history" class="btn" style="display:none">履歴</button>
+      </div>
+    </main>
+
+    <footer>© 2025 LoveType U / 学内課題用。個人情報は保存しません（<code>localStorage</code>にタイプ履歴のみ）。</footer>
+  </div>
+
+<script>
+  // ===== 大学生活に限定した12問（LF/CA/RP/OE 各3問） =====
+  const QUESTIONS = [
+    // LF（主導 ↔ 歩調合わせ）
+    {axis:'LF', q:'デート行くならどんな感じ？', a:{t:'自分が計画してリードしたい', v:'L'}, b:{t:'相手の提案に合わせたい', v:'F'}},
+    {axis:'LF', q:'サークルの仲間を好きになった。', a:{t:'自分からアプローチして関係を進める', v:'L'}, b:{t:'雰囲気が壊れないように、様子を見て待つ', v:'F'}},
+    {axis:'LF', q:'グループワークでの役割。', a:{t:'全体を仕切って進行する', v:'L'}, b:{t:'他メンバーを支えつつ調整役', v:'F'}},
+
+    // CA（甘えたい ↔ 甘えられたい）
+    {axis:'CA', q:'テスト前でメンタル崩れ気味な時。', a:{t:'「励ましてほしい…」と素直に頼る', v:'C'}, b:{t:'相手を気遣いケア側に回る', v:'A'}},
+    {axis:'CA', q:'一人暮らしの夜ごはん。', a:{t:'作ってほしい・一緒に食べたい', v:'C'}, b:{t:'作ってあげたい・差し入れしたい', v:'A'}},
+    {axis:'CA', q:'就活の不安を共有するとき。', a:{t:'弱みも見せて寄りかかる', v:'C'}, b:{t:'背中を押して支える', v:'A'}},
+
+    // RP（現実的 ↔ 情熱的）
+    {axis:'RP', q:'記念日のプレゼント。', a:{t:'使える実用品・予算内で堅実に', v:'R'}, b:{t:'感情が動く体験・サプライズ重視', v:'P'}},
+    {axis:'RP', q:'夜景を見にドライブ行こうと言われたら？', a:{t:'その瞬間のロマンに弱い、すぐOK', v:'P'}, b:{t:'次の日の予定や費用を考えて少し迷う', v:'R'}},
+    {axis:'RP', q:'同棲を提案されたら。', a:{t:'生活リズムやお金のことをまず話したい', v:'R'}, b:{t:'一緒にいたい気持ちが強い、まずやってみたい', v:'P'}},
+
+    // OE（楽観自由 ↔ 実直まじめ）
+    {axis:'OE', q:'深夜に終電を逃しそうな夜。', a:{t:'「もう少し話したいし、まあいいか」', v:'O'}, b:{t:'「楽しいけど、ちゃんと帰ろう」', v:'E'}},
+    {axis:'OE', q:'オール明けの約束。', a:{t:'ノリで変更OK、臨機応変', v:'O'}, b:{t:'約束は守る。変更は事前連絡', v:'E'}},
+    {axis:'OE', q:'SNSの関係公開。', a:{t:'流れで自然に出すスタイル', v:'O'}, b:{t:'二人で方針を決めて運用', v:'E'}},
+  ];
+
+  // 軸の説明
+  const AXIS_DESC = {
+    L:'主導的（Lead）', F:'歩調合わせ（Follow）',
+    C:'甘えたい（Cuddly）', A:'甘えられたい（Accept）',
+    R:'現実的（Realistic）', P:'情熱的（Passionate）',
+    O:'楽観・自由（Optimistic）', E:'実直・まじめ（Earnest)'
+  };
+
+  // 16タイプのニックネーム
+  const TYPE_NAMES = {
+    LCRO:'ボス猫', LCRE:'隠れベイビー', LCPO:'主役体質', LCPE:'ツンデレヤンキー',
+    LARO:'憧れの先輩', LARE:'カリスマバランサー', LAPO:'パーフェクトカメレオン', LAPE:'キャプテンライオン',
+    FCRO:'ロマンスマジシャン', FCRE:'ちゃっかりうさぎ', FCPO:'恋愛モンスター', FCPE:'忠犬ハチ公',
+    FARO:'不思議生命体', FARE:'敏腕マネージャー', FAPO:'デビル天使', FAPE:'最後の恋人'
+  };
+
+  function describe(type){
+    const [LF,CA,RP,OE] = [...type];
+    return `${AXIS_DESC[LF]}／${AXIS_DESC[CA]}／${AXIS_DESC[RP]}／${AXIS_DESC[OE]}。`;
+  }
+
+  const bar = document.getElementById('bar');
+  const quizEl = document.getElementById('quiz');
+  const resultEl = document.getElementById('result');
+  const restartBtn = document.getElementById('restart');
+  const shareBtn = document.getElementById('share');
+  const histBtn = document.getElementById('history');
+
+  let idx=0; const score={L:0,F:0,C:0,A:0,R:0,P:0,O:0,E:0};
+
+  function render(){
+    const p = Math.round(idx/QUESTIONS.length*100); bar.style.width=p+'%';
+    if(idx>=QUESTIONS.length){ showResult(); return; }
+    const {q,a,b,axis} = QUESTIONS[idx];
+    quizEl.innerHTML = `
+      <h2>Q${idx+1}／${QUESTIONS.length}</h2>
+      <p style="margin:0 0 10px">${q}</p>
+      <div class="opt">
+        <button class="choice" data-axis="${axis}" data-v="${a.v}">A. ${a.t}</button>
+        <button class="choice" data-axis="${axis}" data-v="${b.v}">B. ${b.t}</button>
+      </div>`;
+    quizEl.querySelectorAll('button.choice').forEach(btn=>{
+      btn.addEventListener('click',()=>{ score[btn.dataset.v]++; idx++; render(); });
+    });
+  }
+
+  function buildType(){
+    const LF = score.L>=score.F?'L':'F';
+    const CA = score.C>=score.A?'C':'A';
+    const RP = score.R>=score.P?'R':'P';
+    const OE = score.O>=score.E?'O':'E';
+    return LF+CA+RP+OE;
+  }
+
+  // 大学生向けTIP
+  function tips(type){
+    const [LF,CA,RP,OE]=[...type];
+    const t1 = LF==='L'? '誘う側なら相手の「やりたい」を先に質問→合意形成' : '合わせすぎず自分の希望も一言添える';
+    const t2 = CA==='C'? '弱みも共有して距離を縮める（課題・就活の不安も可）' : '相手の疲れを拾ってケア、安心感を作る';
+    const t3 = RP==='R'? '現実ラインでプラン→実行（移動時間/コスト意識）' : '熱量を言語化→体験価値を優先（学祭・ドライブ）';
+    const t4 = OE==='O'? '自由度を残すルール（遅刻/変更時の連絡だけ約束）' : '小さなルール設計（連絡頻度/SNS方針で安心感）';
+    return [t1,t2,t3,t4];
+  }
+
+  function complement(type){
+    const opp = {L:'F',F:'L',C:'A',A:'C',R:'P',P:'R',O:'E',E:'O'};
+    return type.split('').map(ch=>opp[ch]).join('');
+  }
+
+  function showResult(){
+    const type = buildType();
+    const name = TYPE_NAMES[type] || '（名称未定）';
+    const desc = describe(type);
+    const [a,b,c,d]=tips(type);
+    const comp = complement(type);
+
+    // localStorage に履歴保存
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    rec.unshift({date:new Date().toLocaleString(), type});
+    localStorage.setItem('ltu_hist', JSON.stringify(rec.slice(0,10)));
+
+    quizEl.style.display='none';
+    resultEl.style.display='block';
+    restartBtn.style.display='inline-block';
+    shareBtn.style.display='inline-block';
+    histBtn.style.display='inline-block';
+
+    resultEl.innerHTML = `
+      <h2>結果：<span class="badge">${type}</span> — ${name}</h2>
+      <p class="muted">${desc}</p>
+      <div class="grid" style="margin-top:8px">
+        <div class="card section"><strong>スコア</strong><br>
+          <span class="badge">L:${score.L}</span> <span class="badge">F:${score.F}</span>
+          <span class="badge">C:${score.C}</span> <span class="badge">A:${score.A}</span>
+          <span class="badge">R:${score.R}</span> <span class="badge">P:${score.P}</span>
+          <span class="badge">O:${score.O}</span> <span class="badge">E:${score.E}</span>
+        </div>
+        <div class="card section"><strong>大学恋愛のコツ</strong>
+          <ul class="list"><li>${a}</li><li>${b}</li><li>${c}</li><li>${d}</li></ul>
+          <div style="margin-top:8px" class="muted">相性の例：<span class="badge">${comp}</span>（反対傾向）</div>
+        </div>
+      </div>`;
+  }
+
+  restartBtn.addEventListener('click',()=>{
+    idx=0; for(const k in score) score[k]=0;
+    resultEl.style.display='none'; quizEl.style.display='block'; render();
+  });
+
+  shareBtn.addEventListener('click', async()=>{
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    const latest = rec[0]? rec[0].type : buildType();
+    const text = `LoveType U 診断結果: ${latest}`;
+    if(navigator.share){ try{ await navigator.share({title:'LoveType U', text, url: location.href}); }catch(_){} }
+    else{ try{ await navigator.clipboard.writeText(text); alert('結果をコピーしました'); }catch(_){} }
+  });
+
+  histBtn.addEventListener('click',()=>{
+    const rec = JSON.parse(localStorage.getItem('ltu_hist')||'[]');
+    const ul = rec.map(r=>`<li>${r.date} — <strong>${r.type}</strong></li>`).join('') || '<li>まだ履歴がありません</li>';
+    resultEl.insertAdjacentHTML('beforeend', `<div class="card section"><strong>過去の結果</strong><ul class="list">${ul}</ul></div>`);
+  });
+
+  // 初期描画
+  render();
+</script>
+</body>
+</html>
